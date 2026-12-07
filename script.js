@@ -3,10 +3,10 @@
 // ==========================================
 const CONFIG = {
     // 1. Tempel URL Web App dari Google Apps Script di bawah ini:
-    SCRIPT_URL: "PASTE_URL_WEB_APP_APPS_SCRIPT_DISINI",
+    SCRIPT_URL: "https://script.google.com/macros/s/...../exec",,
     
     // 2. Masukkan Nomor WhatsApp Admin Juragan Camp (kode negara 62 tanpa + atau 0)
-    ADMIN_WA: "6281234567890", 
+    ADMIN_WA: "6281990032400, 
     
     // 3. Pengaturan Harga & Diskon Trial
     HARGA_WEEKDAY: 500000,
@@ -15,12 +15,15 @@ const CONFIG = {
 
     // 4. Daftar Unit Tenda (Bisa ditambah/dikurangi & diedit keterangannya)
     DAFTAR_TENDA: [
-        { id: "Tenda 01", posisi: "Sisi Barat • Dekat Mushola" },
+        { id: "Tenda 01", posisi: "Sisi Barat • View Sawah Luas " },
         { id: "Tenda 02", posisi: "Tengah Barat • View Sawah Luas" },
-        { id: "Tenda 03", posisi: "Tengah • Dekat Keran Air" },
-        { id: "Tenda 04", posisi: "Tengah • Dekat Api Unggun" },
-        { id: "Tenda 05", posisi: "Tengah Timur • Suara Sungai Jelas" },
-        { id: "Tenda 06", posisi: "Sisi Timur • Dekat Jembatan Bambu" }
+        { id: "Tenda 03", posisi: "Tengah Barat • View Sawah Luas" },
+        { id: "Tenda 04", posisi: "Tengah • Dekat Restorasi" },
+        { id: "Tenda 05", posisi: "Tengah • Dekat Restorasi" },
+        { id: "Tenda 06", posisi: "Tengah Timur • Dekat Kamar Mandi" }
+        { id: "Tenda 07", posisi: "Tengah Timur • Dekat Kamar Mandi" },
+        { id: "Tenda 08", posisi: "Sisi Timur • Dekat Mushola" }
+    
     ]
 };
 
