@@ -4,7 +4,7 @@
 const CONFIG = {
   // 1. Tempel URL Web App dari Google Apps Script di bawah ini:
   SCRIPT_URL:
-    "https://script.google.com/macros/s/https://script.google.com/macros/s/AKfycbw4qDmJ1HUzrnmX5jj-3uQPduqAt0KNj2D1Jp11vx62/dev/exec",
+    "https://script.google.com/macros/s/AKfycbwoa9Q6DJ1EZ42IO7WYAYC8k9xSBNvwhttps://script.google.com/macros/s/AKfycbw4qDmJ1HUzrnmX5jj-3uQPduqAt0KNj2D1Jp11vx62/exec",
 
   // 2. Masukkan Nomor WhatsApp Admin Juragan Camp (kode negara 62 tanpa + atau 0)
   ADMIN_WA: "6281990032400",
