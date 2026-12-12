@@ -6,7 +6,7 @@ const CONFIG = {
   SCRIPT_URL:
     "https://script.google.com/macros/s/AKfycbwoa9Q6DJ1EZ42lO7WYAYC8k9xSBNvw2iHJMcj-fHdy3T6wuMwzHyNdK2vpO_TpzUiA/exec",
 
-  // 2. Masukkan Nomor WhatsApp Admin Juragan Camp (kode negara 62 tanpa + atau 0)
+  // 2. Masukkan Nomor WhatsApp Admin Kayi Obasi (kode negara 62 tanpa + atau 0)
   ADMIN_WA: "6281990032400",
 
   // 3. Pengaturan Harga & Diskon Trial
@@ -94,8 +94,45 @@ function toggleSelectTent(tentId) {
   hitungHarga();
 }
 
-// Set minimal tanggal check-in adalah hari ini
-const today = new Date().toISOString().split("T")[0];
+// Parse tanggal YYYY-MM-DD ke zona waktu lokal agar tidak bergeser hari
+function parseLocalDate(dateStr) {
+  if (!dateStr) return null;
+  const parts = dateStr.split("-").map(Number);
+  if (parts.length !== 3) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+// Label visual malam menginap berdasarkan hari check-in/malam tersebut
+// 0 = Minggu -> Malam Senin (Weekday)
+// 1 = Senin -> Malam Selasa (Weekday)
+// 2 = Selasa -> Malam Rabu (Weekday)
+// 3 = Rabu -> Malam Kamis (Weekday)
+// 4 = Kamis -> Malam Jumat (Weekday)
+// 5 = Jumat -> Malam Sabtu (Weekend)
+// 6 = Sabtu -> Malam Minggu (Weekend)
+function getInfoMalam(dateObj) {
+  const dayOfWeek = dateObj.getDay();
+  const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
+  const labelMalam = {
+    0: "Malam Senin",
+    1: "Malam Selasa",
+    2: "Malam Rabu",
+    3: "Malam Kamis",
+    4: "Malam Jumat",
+    5: "Malam Sabtu",
+    6: "Malam Minggu",
+  }[dayOfWeek];
+
+  return {
+    dayOfWeek,
+    isWeekend,
+    labelMalam,
+  };
+}
+
+// Set minimal tanggal check-in adalah hari ini (waktu lokal)
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 checkinInput.setAttribute("min", today);
 checkinInput.value = today;
 
@@ -108,42 +145,82 @@ function formatRupiah(angka) {
   }).format(angka);
 }
 
-// Kalkulator Harga Otomatis (Weekday vs Weekend)
-function hitungHarga() {
-  const startDate = new Date(checkinInput.value);
-  const durasi = parseInt(durasiInput.value) || 1;
-  const jumlahTenda = parseInt(tendaInput.value) || 1;
+// Hitung rincian malam & harga otomatis
+function getRincianBooking() {
+  const startDate = parseLocalDate(checkinInput.value);
+  const durasi = Math.max(1, parseInt(durasiInput.value) || 1);
+  const jumlahTenda = Math.max(1, parseInt(tendaInput.value) || 1);
 
-  if (isNaN(startDate.getTime())) return 0;
+  if (!startDate || isNaN(startDate.getTime())) {
+    return {
+      totalNormal: 0,
+      totalAkhir: 0,
+      countWeekday: 0,
+      countWeekend: 0,
+      jumlahTenda,
+      daftarMalam: [],
+    };
+  }
 
   let totalNormal = 0;
   let countWeekday = 0;
   let countWeekend = 0;
+  const daftarMalam = [];
 
   for (let i = 0; i < durasi; i++) {
-    let currentDay = new Date(startDate);
-    currentDay.setDate(startDate.getDate() + i);
-    let dayOfWeek = currentDay.getDay(); // 0 = Minggu, 5 = Jumat, 6 = Sabtu
+    const currentDay = new Date(
+      startDate.getFullYear(),
+      startDate.getMonth(),
+      startDate.getDate() + i,
+    );
+    const info = getInfoMalam(currentDay);
 
-    // Malam Jumat (5), Malam Sabtu (6), Malam Minggu (0) dihitung Weekend
-    if (dayOfWeek === 5 || dayOfWeek === 6 || dayOfWeek === 0) {
+    if (info.isWeekend) {
       totalNormal += CONFIG.HARGA_WEEKEND * jumlahTenda;
       countWeekend++;
     } else {
       totalNormal += CONFIG.HARGA_WEEKDAY * jumlahTenda;
       countWeekday++;
     }
+
+    daftarMalam.push(info.labelMalam);
   }
 
   const potongan = totalNormal * (CONFIG.DISKON_PERSEN / 100);
   const totalAkhir = totalNormal - potongan;
 
-  // Update tampilan rincian
-  detailHariEl.textContent = `${countWeekday} Weekday, ${countWeekend} Weekend (${jumlahTenda} Tenda)`;
-  hargaNormalEl.textContent = formatRupiah(totalNormal);
-  totalHargaEl.textContent = formatRupiah(totalAkhir);
+  return {
+    totalNormal,
+    totalAkhir,
+    countWeekday,
+    countWeekend,
+    jumlahTenda,
+    daftarMalam,
+  };
+}
 
-  return totalAkhir;
+// Kalkulator Harga Otomatis (Malam Sabtu & Malam Minggu = Weekend; lainnya Weekday)
+function hitungHarga() {
+  const rincian = getRincianBooking();
+
+  const bagianRingkasan = [];
+  if (rincian.countWeekday > 0) {
+    bagianRingkasan.push(`${rincian.countWeekday}x Weekday`);
+  }
+  if (rincian.countWeekend > 0) {
+    bagianRingkasan.push(`${rincian.countWeekend}x Weekend`);
+  }
+
+  const labelMalamUnik = [...new Set(rincian.daftarMalam)].join(", ");
+  detailHariEl.textContent =
+    rincian.daftarMalam.length > 0
+      ? `${labelMalamUnik} (${bagianRingkasan.join(" + ")}, ${rincian.jumlahTenda} Tenda)`
+      : "-";
+
+  hargaNormalEl.textContent = formatRupiah(rincian.totalNormal);
+  totalHargaEl.textContent = formatRupiah(rincian.totalAkhir);
+
+  return rincian.totalAkhir;
 }
 
 // Event Listener
@@ -170,12 +247,16 @@ bookingForm.addEventListener("submit", function (e) {
     return;
   }
 
-  const totalBayar = hitungHarga();
+  const rincian = getRincianBooking();
+  const totalBayar = rincian.totalAkhir;
+  const rincianMalamTeks = rincian.daftarMalam.join(", ");
+
   const payload = {
     nama: document.getElementById("nama").value,
     whatsapp: document.getElementById("whatsapp").value,
     checkin: checkinInput.value,
     durasi: durasiInput.value + " Malam",
+    rincianMalam: rincianMalamTeks,
     jumlahTenda: tendaInput.value + " Tenda",
     statusTamu: document.getElementById("statusTamu").value,
     tendaDipilih: selectedTents.join(", "),
@@ -204,11 +285,11 @@ bookingForm.addEventListener("submit", function (e) {
 
       // Buat pesan otomatis untuk WhatsApp
       const pesanWA =
-        `Halo Admin *Juragan Camp*, saya ingin konfirmasi booking:%0A%0A` +
+        `Halo Admin *Kayi Obasi*, saya ingin konfirmasi booking:%0A%0A` +
         `• *Nama:* ${payload.nama}%0A` +
         `• *No. WA:* ${payload.whatsapp}%0A` +
         `• *Check-in:* ${payload.checkin}%0A` +
-        `• *Durasi:* ${payload.durasi}%0A` +
+        `• *Durasi:* ${payload.durasi} (${rincianMalamTeks})%0A` +
         `• *Unit Tenda:* ${payload.tendaDipilih} (${payload.jumlahTenda})%0A` +
         `• *Kategori:* ${payload.statusTamu}%0A` +
         `• *Total Estimasi (Diskon Trial 40%):* ${payload.totalHarga}%0A` +
