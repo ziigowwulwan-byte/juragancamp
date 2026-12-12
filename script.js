@@ -94,15 +94,31 @@ function toggleSelectTent(tentId) {
   hitungHarga();
 }
 
-// Parse tanggal YYYY-MM-DD ke zona waktu lokal agar tidak bergeser hari
-function parseLocalDate(dateStr) {
+// Parse tanggal YYYY-MM-DD menjadi objek { year, month, day } murni
+function parseDateParts(dateStr) {
   if (!dateStr) return null;
   const parts = dateStr.split("-").map(Number);
-  if (parts.length !== 3) return null;
-  return new Date(parts[0], parts[1] - 1, parts[2]);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  return {
+    year: parts[0],
+    month: parts[1],
+    day: parts[2],
+  };
 }
 
-// Label visual malam menginap berdasarkan hari check-in/malam tersebut
+// Tambah hari secara akurat menggunakan UTC
+function addDaysToParts(parts, addDays) {
+  const utcMs = Date.UTC(parts.year, parts.month - 1, parts.day + addDays);
+  const d = new Date(utcMs);
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    dayOfWeek: d.getUTCDay(), // 0 = Minggu, 1 = Senin, ..., 5 = Jumat, 6 = Sabtu
+  };
+}
+
+// Label visual malam menginap berdasarkan hari kalender
 // 0 = Minggu -> Malam Senin (Weekday)
 // 1 = Senin -> Malam Selasa (Weekday)
 // 2 = Selasa -> Malam Rabu (Weekday)
@@ -110,8 +126,7 @@ function parseLocalDate(dateStr) {
 // 4 = Kamis -> Malam Jumat (Weekday)
 // 5 = Jumat -> Malam Sabtu (Weekend)
 // 6 = Sabtu -> Malam Minggu (Weekend)
-function getInfoMalam(dateObj) {
-  const dayOfWeek = dateObj.getDay();
+function getInfoMalam(dayOfWeek) {
   const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
   const labelMalam = {
     0: "Malam Senin",
@@ -147,11 +162,11 @@ function formatRupiah(angka) {
 
 // Hitung rincian malam & harga otomatis
 function getRincianBooking() {
-  const startDate = parseLocalDate(checkinInput.value);
+  const startParts = parseDateParts(checkinInput.value);
   const durasi = Math.max(1, parseInt(durasiInput.value) || 1);
   const jumlahTenda = Math.max(1, parseInt(tendaInput.value) || 1);
 
-  if (!startDate || isNaN(startDate.getTime())) {
+  if (!startParts) {
     return {
       totalNormal: 0,
       totalAkhir: 0,
@@ -168,12 +183,8 @@ function getRincianBooking() {
   const daftarMalam = [];
 
   for (let i = 0; i < durasi; i++) {
-    const currentDay = new Date(
-      startDate.getFullYear(),
-      startDate.getMonth(),
-      startDate.getDate() + i,
-    );
-    const info = getInfoMalam(currentDay);
+    const currentParts = addDaysToParts(startParts, i);
+    const info = getInfoMalam(currentParts.dayOfWeek);
 
     if (info.isWeekend) {
       totalNormal += CONFIG.HARGA_WEEKEND * jumlahTenda;
